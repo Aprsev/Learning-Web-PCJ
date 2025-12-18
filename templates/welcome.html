@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>PyLearn Pro - 选择学习路径</title>
+    <style>
+        :root {
+            --bg-dark: #1e1e1e;
+            --bg-panel: #252526;
+            --accent: #007acc;
+            --text-main: #d4d4d4;
+            --text-sub: #888;
+            --border: #333;
+            --hover: #2a2d2e;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .container {
+            text-align: center;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            font-weight: 300;
+            margin-bottom: 10px;
+            letter-spacing: 1px;
+        }
+
+        .subtitle {
+            color: var(--text-sub);
+            margin-bottom: 50px;
+            font-size: 1.1rem;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 30px;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .lang-card {
+            background-color: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 40px 30px;
+            text-decoration: none;
+            color: inherit;
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .lang-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--accent);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            background-color: #2d2d30;
+        }
+
+        .lang-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+            filter: grayscale(0.8);
+            transition: 0.3s;
+        }
+
+        .lang-card:hover .lang-icon {
+            filter: grayscale(0);
+            transform: scale(1.1);
+        }
+
+        .lang-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            margin-bottom: 10px;
+        }
+
+        .lang-desc {
+            font-size: 0.9rem;
+            color: var(--text-sub);
+            line-height: 1.5;
+        }
+
+        /* 装饰性背景字 */
+        .bg-deco {
+            position: absolute;
+            top: -20px;
+            right: -20px;
+            font-size: 8rem;
+            opacity: 0.03;
+            font-weight: bold;
+            pointer-events: none;
+        }
+
+        .footer-link {
+            margin-top: 50px;
+            color: var(--text-sub);
+            font-size: 0.9rem;
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: 0.2s;
+        }
+        .footer-link:hover {
+            color: var(--accent);
+            border-bottom-color: var(--accent);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Welcome to PyLearn Pro</h1>
+        <div class="subtitle">选择一门语言，开启你的算法与工程之旅</div>
+
+        <div class="card-grid">
+            <a href="/roadmap/python" class="lang-card">
+                <div class="bg-deco">Py</div>
+                <div class="lang-icon">🐍</div>
+                <div class="lang-title">Python</div>
+                <div class="lang-desc">
+                    数据科学、AI 与脚本自动化。<br>
+                    适合初学者与算法研究。
+                </div>
+            </a>
+
+            <a href="/roadmap/c" class="lang-card">
+                <div class="bg-deco">C</div>
+                <div class="lang-icon">⚙️</div>
+                <div class="lang-title">C Language</div>
+                <div class="lang-desc">
+                    底层原理、内存管理与系统编程。<br>
+                    计算机科学的基石。
+                </div>
+            </a>
+
+            <a href="/roadmap/java" class="lang-card">
+                <div class="bg-deco">J</div>
+                <div class="lang-icon">☕</div>
+                <div class="lang-title">Java</div>
+                <div class="lang-desc">
+                    面向对象、企业级后端架构。<br>
+                    构建大型稳健系统的首选。
+                </div>
+            </a>
+        </div>
+
+        <a href="/admin" class="footer-link">🔧 进入后台管理系统</a>
+    </div>
+
+</body>
+</html>

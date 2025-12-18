@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>PyLearn Pro IDE</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs/loader.min.js"></script>
+
+    <style>
+        /* --- 样式保持不变 --- */
+        :root { --bg-dark: #1e1e1e; --bg-panel: #252526; --accent: #007acc; --text: #d4d4d4; --border: #333; }
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 15px; font-family: 'Segoe UI', sans-serif; background: #121212; color: var(--text); height: 100vh; overflow: hidden; }
+        
+        .app-container { display: flex; height: 100%; gap: 10px; }
+        
+        .sidebar { width: 260px; background: var(--bg-panel); border: 1px solid var(--border); display: flex; flex-direction: column; flex-shrink: 0; }
+        .sidebar-header { padding: 10px 15px; border-bottom: 1px solid var(--border); font-weight: bold; display: flex; justify-content: space-between; align-items: center; background: #333; }
+        .problem-list { list-style: none; padding: 0; margin: 0; overflow-y: auto; flex: 1; }
+        .problem-list li { padding: 10px 15px; cursor: pointer; border-bottom: 1px solid #333; border-left: 3px solid transparent; font-size: 13px; transition: background 0.2s; }
+        .problem-list li:hover { background: #37373d; }
+        .problem-list li.active { background: #2a2d2e; border-left-color: var(--accent); }
+        .meta-info { margin-bottom: 4px; display: flex; gap: 5px; flex-wrap: wrap; align-items: center; }
+        .tag { font-size: 10px; background: #3c3c3c; padding: 1px 5px; border-radius: 3px; color: #aaa; }
+        .diff-tag { font-weight: bold; font-size: 11px; margin-right: 5px; }
+
+        .left-col { flex: 4; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+        .panel { background: var(--bg-panel); border: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+        .panel-header { padding: 8px 15px; background: #303031; font-weight: 600; border-bottom: 1px solid var(--border); font-size: 12px; color: #ccc; display: flex; justify-content: space-between; align-items: center; height: 36px; flex-shrink: 0; }
+        .desc-panel { flex: 1; display: flex; flex-direction: column; }
+        .scroll-content { flex: 1; overflow: auto; padding: 15px; }
+        .markdown-body { font-size: 13px; line-height: 1.6; color: #ccc; }
+        .markdown-body pre { background: #1e1e1e; border: 1px solid #444; padding: 10px; border-radius: 6px; overflow-x: auto; font-family: 'Consolas', monospace; }
+        .markdown-body code { background: #383838; padding: 2px 4px; border-radius: 3px; font-family: Consolas; color: #ce9178; }
+        .markdown-body pre code { background: transparent; padding: 0; color: #d4d4d4; display: block; }
+
+        .chat-panel { height: 35%; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+        .chat-history { flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+        .msg-user { align-self: flex-end; background: #0e639c; padding: 6px 10px; border-radius: 4px; color: white; max-width: 90%; }
+        .msg-ai { align-self: flex-start; background: #333; padding: 6px 10px; border-radius: 4px; border: 1px solid #444; max-width: 95%; }
+        .input-area { padding: 8px; border-top: 1px solid var(--border); display: flex; gap: 8px; background: #2d2d2d; flex-shrink: 0; }
+
+        .right-col { flex: 6; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+        .editor-container { flex: 2; background: #1e1e1e; position: relative; display: flex; flex-direction: column; }
+        .monaco-wrapper { flex: 1; display: flex; overflow: hidden; position: relative; }
+        #monaco-editor { flex: 1; height: 100%; min-width: 0; } 
+        #monaco-diff { flex: 1; height: 100%; display: none; border-left: 1px solid #444; min-width: 0; }
+
+        .terminal-panel { height: 30%; background: #181818; font-family: 'Consolas', monospace; display: flex; flex-direction: column; }
+        .terminal-content { flex: 1; padding: 10px; color: #ccc; white-space: pre-wrap; font-size: 12px; line-height: 1.4; word-wrap: break-word; overflow-y: auto; }
+
+        button { cursor: pointer; border: none; padding: 4px 10px; border-radius: 2px; font-size: 11px; transition: 0.2s; display: inline-flex; align-items: center; justify-content: center; }
+        button:hover { opacity: 0.9; }
+        .btn-green { background: #238636; color: white; }
+        .btn-orange { background: #d29922; color: white; }
+        .btn-blue { background: var(--accent); color: white; }
+        input[type="text"] { background: #3c3c3c; border: 1px solid #555; color: white; padding: 4px 8px; border-radius: 2px; flex: 1; outline: none; font-size: 12px; }
+        
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #252526; }
+        ::-webkit-scrollbar-thumb { background: #444; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <span>📚 题库 [{{ current_lang|upper }}]</span>
+            <a href="/admin" style="color:#aaa;text-decoration:none;font-size:12px; font-weight:normal">后台 ></a>
+        </div>
+        <ul class="problem-list">
+            {% for p in problems %}
+            <li onclick="loadProblem(this, {{ p.id }})">
+                <div class="meta-info">
+                    <span class="diff-tag" style="color: {% if p.difficulty==1 %}#2ecc71{% elif p.difficulty==5 %}#e74c3c{% else %}#f39c12{% endif %}">Lv.{{ p.difficulty }}</span>
+                    <span class="tag">{{ p.category }}</span>
+                </div>
+                <div style="font-weight:500; margin-top:2px;">{{ p.title }}</div>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <div class="left-col">
+        <div class="panel desc-panel">
+            <div class="panel-header">📝 题目描述</div>
+            <div class="scroll-content markdown-body" id="desc-content">
+                <h3 style="color:#666; text-align:center; margin-top:50px;">👈 请点击左侧选择题目</h3>
+            </div>
+        </div>
+        <div class="panel chat-panel">
+            <div class="panel-header">🤖 AI 助教</div>
+            <div class="chat-history" id="chat-history">
+                <div class="msg-ai">你好！我是你的 AI 编程助手。</div>
+            </div>
+            <div class="input-area">
+                <input type="text" id="chat-input" placeholder="输入问题..." onkeydown="if(event.key==='Enter') sendChat()">
+                <button class="btn-blue" onclick="sendChat()">发送</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="right-col">
+        <div class="panel editor-container">
+            <div class="panel-header">
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <span id="lang-icon" style="font-size:1.4em">📄</span>
+                    <span id="file-name" style="font-family:consolas; font-weight:bold;">waiting...</span>
+                </div>
+                <div style="display:flex; gap:10px">
+                    <button class="btn-orange" onclick="toggleSolution()">👀 对比答案</button>
+                    <button class="btn-green" onclick="runCode()">▶ 运行代码</button>
+                </div>
+            </div>
+            <div class="monaco-wrapper">
+                <div id="monaco-editor"></div>
+                <div id="monaco-diff"></div>
+            </div>
+        </div>
+        <div class="panel terminal-panel">
+            <div class="panel-header">
+                <span>🖥️ 终端输出</span>
+                <button id="btn-ask-ai" class="btn-blue" style="display:none;" onclick="askAI()">🧠 一键求助</button>
+            </div>
+            <div class="terminal-content" id="output-text">等待运行...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 🟢 核心：直接读取 URL 对应的语言分支 (Python/C/Java) ---
+    // Jinja2 会在服务器渲染时把 current_lang 填在这里
+    const SITE_LANG = "{{ current_lang }}".toLowerCase(); 
+
+    // --- 语言配置 ---
+    const LANG_CONFIG = {
+        'python': { icon: '🐍', filename: 'main.py',    monacoMode: 'python' },
+        'c':      { icon: '⚙️', filename: 'solution.c', monacoMode: 'c' },
+        'java':   { icon: '☕', filename: 'Main.java',  monacoMode: 'java' }
+    };
+
+    // --- 默认模板 ---
+    const TEMPLATES = {
+        'python': "# 在此处编写你的代码...\nprint('Hello World')\n",
+        'c':      "#include <stdio.h>\n\nint main() {\n    // 在此编写 C 代码\n    printf(\"Hello World\\n\");\n    return 0;\n}\n",
+        'java':   "// ⚠️ 注意：类名必须为 Main\npublic class Main {\n    public static void main(String[] args) {\n        // 在此编写 Java 代码\n        System.out.println(\"Hello World\");\n    }\n}\n"
+    };
+
+    let editor = null;
+    let diffEditor = null;
+    let currentPid = null;
+    let pendingSolution = ""; 
+
+    // --- Monaco 初始化 ---
+    require.config({ paths: { 'vs': 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs' }});
+    require(['vs/editor/editor.main'], function() {
+        // 初始加载时，直接使用 SITE_LANG 配置
+        const config = LANG_CONFIG[SITE_LANG] || LANG_CONFIG['python'];
+        
+        editor = monaco.editor.create(document.getElementById('monaco-editor'), {
+            value: "// 请选择题目...",
+            language: config.monacoMode, // 🟢 强制使用页面语言
+            theme: 'vs-dark',
+            automaticLayout: true,
+            minimap: { enabled: false },
+            fontSize: 14,
+            scrollBeyondLastLine: false
+        });
+
+        diffEditor = monaco.editor.create(document.getElementById('monaco-diff'), {
+            value: "",
+            language: config.monacoMode, // 🟢 强制使用页面语言
+            theme: 'vs-dark',
+            readOnly: true,
+            automaticLayout: true,
+            minimap: { enabled: false },
+            fontSize: 14,
+            lineNumbers: 'off'
+        });
+        
+        // 立即设置顶部图标
+        document.getElementById('lang-icon').innerText = config.icon;
+        document.getElementById('file-name').innerText = config.filename;
+    });
+
+    // --- 加载题目逻辑 ---
+    async function loadProblem(li, pid) {
+        document.querySelectorAll('.problem-list li').forEach(el => el.classList.remove('active'));
+        if(li) li.classList.add('active');
+        currentPid = pid;
+
+        // UI 重置
+        document.getElementById('output-text').innerText = "加载中...";
+        document.getElementById('btn-ask-ai').style.display = 'none';
+        const diffEl = document.getElementById('monaco-diff');
+        diffEl.style.display = 'none';
+        const btn = document.querySelector('.btn-orange');
+        if(btn) btn.innerText = "👀 对比答案";
+        
+        if (editor) editor.layout(); 
+
+        try {
+            const res = await fetch(`/problem/${pid}`);
+            const data = await res.json();
+            const detail = data.detail;
+
+            // 🟢 绝对信任：无论数据库返回什么，都使用当前页面 (URL) 的语言
+            // 例如：如果你在 /ide/c，那么这里 SITE_LANG 就是 'c'
+            const currentConfig = LANG_CONFIG[SITE_LANG];
+
+            // 1. 更新顶部信息 (虽然初始已设置，但防止被覆盖)
+            document.getElementById('lang-icon').innerText = currentConfig.icon;
+            document.getElementById('file-name').innerText = currentConfig.filename;
+
+            // 2. 强制 Monaco 切换到当前页面语言的高亮
+            if (editor) monaco.editor.setModelLanguage(editor.getModel(), currentConfig.monacoMode);
+            if (diffEditor) monaco.editor.setModelLanguage(diffEditor.getModel(), currentConfig.monacoMode);
+
+            // 3. 渲染描述
+            const fixedDesc = autoFixMarkdown(detail.description);
+            document.getElementById('desc-content').innerHTML = marked.parse(`## ${detail.title}\n${fixedDesc}`);
+            
+            // 4. 设置代码区域
+            // 主编辑器：永远给空白模板 (解决答案泄露问题)
+            const template = TEMPLATES[SITE_LANG] || TEMPLATES['python'];
+            if (editor) editor.setValue(template);
+            
+            // 对比编辑器：才给参考答案
+            pendingSolution = detail.sample_code || "// 暂无参考答案";
+            if (diffEditor) diffEditor.setValue(pendingSolution);
+            
+            document.getElementById('output-text').innerText = "就绪。";
+
+        } catch (e) { console.error(e); }
+    }
+
+    // --- 运行代码 ---
+    async function runCode() {
+        if(!currentPid) return alert("请先选题");
+        const code = editor.getValue();
+        const outDiv = document.getElementById('output-text');
+        
+        outDiv.innerHTML = "<span style='color:yellow'>⏳ 编译运行中...</span>";
+        document.getElementById('btn-ask-ai').style.display = 'none';
+
+        try {
+            const res = await fetch('/run', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ 
+                    problem_id: currentPid, 
+                    code: code,
+                    language: SITE_LANG // 🟢 告诉后端：我是从 /ide/c 来的，必须用 gcc 跑！
+                })
+            });
+            const result = await res.json();
+
+            let html = "";
+            if (result.error) {
+                html += `<span style="color:#ff6b6b">❌ Error Report:</span>\n${result.error}`;
+                document.getElementById('btn-ask-ai').style.display = 'inline-flex';
+            } else {
+                html += `标准输出:\n${result.output || "(无输出)"}\n-------------------\n`;
+                if (result.is_correct) {
+                    html += `✅ <span style="color:#4caf50; font-weight:bold">Accepted</span>`; 
+                } else {
+                    html += `⚠️ <span style="color:#f39c12">Wrong Answer</span>`; 
+                    if(result.expected) html += `\n期望输出:\n${result.expected}`;
+                }
+            }
+            outDiv.innerHTML = html;
+
+        } catch (e) { outDiv.innerText = "System Error: " + e.message; }
+    }
+
+    // --- 切换显示答案 ---
+    function toggleSolution() {
+        const diffEl = document.getElementById('monaco-diff');
+        const btn = document.querySelector('.btn-orange'); 
+        
+        if (diffEl.style.display === 'block') {
+            diffEl.style.display = 'none';
+            btn.innerText = "👀 对比答案";
+            if (editor) editor.layout();
+        } else {
+            diffEl.style.display = 'block';
+            btn.innerText = "❌ 关闭对比";
+            if (diffEditor) diffEditor.setValue(pendingSolution);
+            setTimeout(() => {
+                if (editor) editor.layout();
+                if (diffEditor) diffEditor.layout();
+            }, 10);
+        }
+    }
+
+    async function sendChat(msgText = null) {
+        const input = document.getElementById('chat-input');
+        const msg = msgText || input.value;
+        if(!msg) return;
+
+        const history = document.getElementById('chat-history');
+        history.innerHTML += `<div class="msg-user">${msg}</div>`;
+        if(!msgText) input.value = ""; 
+        history.scrollTop = history.scrollHeight;
+        
+        const loadId = "loading-" + Date.now();
+        history.innerHTML += `<div id="${loadId}" class="msg-ai">Thinking...</div>`;
+        history.scrollTop = history.scrollHeight;
+
+        try {
+            const res = await fetch('/chat', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ 
+                    problem_id: currentPid, 
+                    message: msg, 
+                    code_context: editor ? editor.getValue() : "",
+                    error_context: document.getElementById('output-text').innerText
+                })
+            });
+            const data = await res.json();
+            document.getElementById(loadId).remove();
+            history.innerHTML += `<div class="msg-ai markdown-body">${marked.parse(data.reply)}</div>`;
+            history.scrollTop = history.scrollHeight;
+        } catch(e) { console.error(e); }
+    }
+
+    function askAI() {
+        const err = document.getElementById('output-text').innerText;
+        sendChat("我的代码报错了，请帮我分析原因并给出修改建议。", err);
+    }
+
+    function autoFixMarkdown(text) {
+        if (!text) return "";
+        text = text.replace(/(?:\*\*|###)\s*(?:输入|Input|输出|Output).*?\n\s*(bash|text|python|shell)\s*\n/gi, (match, lang) => match.replace(lang, "").replace(/\n\s*\n/, "\n"));
+        const pattern = /((?:\*\*|###)\s*(?:输入|Input|样例输入).*?)\n((?!```)[\s\S]+?)(\n(?:\*\*|###)\s*(?:输出|Output|样例输出)|$)/gi;
+        text = text.replace(pattern, (match, header, content, nextHeader) => `${header}\n\`\`\`text\n${content.trim()}\n\`\`\`\n${nextHeader}`);
+        const patternOut = /((?:\*\*|###)\s*(?:输出|Output|样例输出).*?)\n((?!```)[\s\S]+?)($)/gi;
+        return text.replace(patternOut, (match, header, content, end) => `${header}\n\`\`\`text\n${content.trim()}\n\`\`\`\n${end}`);
+    }
+
+    window.addEventListener('resize', () => {
+        if (editor) editor.layout();
+        if (diffEditor) diffEditor.layout();
+    });
+</script>
+</body>
+</html>
